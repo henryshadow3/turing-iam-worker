@@ -137,7 +137,9 @@ class AccessRequestPostgresRepository:
             # comporta como antes (se crea/reactiva con el rol pedido).
             membership_role_kept = False
             if existing and existing.is_active and req.application_id:
-                membership_role_kept = True
+                # Solo se avisa si de verdad había OTRO rol (con el mismo rol
+                # no hay nada que "conservar").
+                membership_role_kept = existing.role_id != uuid.UUID(final_role_id)
                 membership_id = str(existing.id)
             elif existing:
                 existing.role_id = uuid.UUID(final_role_id)
