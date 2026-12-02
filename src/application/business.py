@@ -24,10 +24,19 @@ TENANT_ADMIN_EVENTS = {
     "iam.member.toggle.in",
 }
 
+# B-SP8-7-I1-W2 (design §1.4): lecturas que exponen PII (correo, nombre) de
+# solicitantes y que por eso exigen superadmin igual que las escrituras,
+# aunque su verbo sea "list". Conjunto explícito y cerrado -- NO agregar aquí
+# las demás lecturas iam.*.list.in, que siguen abiertas a cualquier usuario
+# autenticado (comportamiento sin cambios).
+SUPERADMIN_READ_EVENTS = {"iam.request.list.in"}
+
 
 def _requires_superadmin(event: str) -> bool:
     parts = event.split(".")
     # ["iam", "<recurso>", "<verbo>", "in"]
+    if event in SUPERADMIN_READ_EVENTS:
+        return True
     return len(parts) >= 3 and parts[0] == "iam" and parts[2] in IAM_WRITE_VERBS
 
 
