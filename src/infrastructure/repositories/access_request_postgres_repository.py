@@ -9,6 +9,7 @@ from infrastructure.database.session_manager import SQLSessionManager
 from infrastructure.models.iam_models import (
     AccessRequest, UserMembership, User, Tenant, Role,
     Application, TenantApplication, ApplicationMembership,
+    MembershipSuspension,
 )
 
 logger = logging.getLogger(__name__)
@@ -103,6 +104,19 @@ class AccessRequestPostgresRepository:
             if not role.is_active:
                 return Err("ROLE_INACTIVE")
 
+            # B-SP8-7-I1-W2 (design §1.3.1): suspensión global de membresía.
+            # Chequeo antes de CUALQUIER escritura -- SQLSessionManager hace
+            # commit aunque el repo devuelva Err, así que todo lo de
+            # solo-lectura va primero.
+            suspended = session.exec(
+                select(MembershipSuspension).where(
+                    MembershipSuspension.user_id == req.user_id,
+                    MembershipSuspension.is_active_suspension == True,  # noqa: E712
+                )
+            ).first()
+            if suspended:
+                return Err("USER_MEMBERSHIP_SUSPENDED")
+
             # Resolución del acceso a la aplicación (solo lectura; TODA validación
             # va antes de cualquier escritura porque la sesión hace commit al
             # salir aunque el repo devuelva Err).
@@ -116,7 +130,16 @@ class AccessRequestPostgresRepository:
                 )
             ).first()
 
-            if existing:
+            # B-SP8-7-I1-W2 (design §1.3.2): si la solicitud trae application_id
+            # y ya hay afiliación ACTIVA con otro rol, no se pisa role_id -- solo
+            # se otorga el acceso a la app con el rol de catálogo equivalente al
+            # rol pedido. Si la afiliación no existe o está inactiva, se
+            # comporta como antes (se crea/reactiva con el rol pedido).
+            membership_role_kept = False
+            if existing and existing.is_active and req.application_id:
+                membership_role_kept = True
+                membership_id = str(existing.id)
+            elif existing:
                 existing.role_id = uuid.UUID(final_role_id)
                 existing.is_active = True
                 session.add(existing)
@@ -152,6 +175,7 @@ class AccessRequestPostgresRepository:
                 "request_id":    str(req.id),
                 "status":        req.status,
                 "membership_id": membership_id,
+                "membership_role_kept": membership_role_kept,
                 "application_id":   str(req.application_id) if req.application_id else None,
                 "application_slug": app_plan.get("application_slug"),
                 "application_access": application_access,
