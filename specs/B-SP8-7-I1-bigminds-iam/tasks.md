@@ -8,4 +8,4 @@ Ver `specs/B-SP8-7-I1-bigminds-iam/design.md` §1.3 y §1.4 en `turing-api`
 - [x] `business.py`: `SUPERADMIN_READ_EVENTS = {"iam.request.list.in"}` evaluado con la regla de superadmin.
 - [x] Pruebas unitarias (pytest, SQLite en memoria sobre el repositorio real) de los tres puntos + que una solicitud sin `application_id` se comporta igual.
 - [x] Carpeta `specs/B-SP8-7-I1-bigminds-iam/` con README corto que enlaza a turing-api, y `specs/` en `.dockerignore`.
-- [ ] PR a `qa`. *(se abre después de este commit)*
+- [x] PR a `qa` ([#3](https://github.com/henryshadow3/turing-iam-worker/pull/3)).
